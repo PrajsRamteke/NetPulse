@@ -7,7 +7,8 @@
     "tabs",
     "scripting",
     "storage",
-    "webRequest"
+    "webRequest",
+    "notifications"
   ],
   "host_permissions": [
     "<all_urls>"

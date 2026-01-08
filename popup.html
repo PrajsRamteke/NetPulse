@@ -409,6 +409,12 @@
         </div>
     </header>
 
+    <!-- Sub-header info -->
+    <div style="display:flex; justify-content:space-between; margin-bottom:10px; font-size:10px; color:#888;">
+        <span id="session-timer">Session: 00:00:00</span>
+        <span id="peak-time-display">Peak: --</span>
+    </div>
+
     <!-- Stats Row with Peak -->
     <div class="stats-row">
         <div class="stat-box">
@@ -465,6 +471,10 @@
             <input type="checkbox" id="compact-mode">
         </div>
         <div class="setting-item">
+            <label>Dark Mode</label>
+            <input type="checkbox" id="dark-mode" checked>
+        </div>
+        <div class="setting-item">
             <label>Data Alert (MB)</label>
             <input type="number" id="alert-limit" placeholder="e.g. 1000">
         </div>
@@ -472,9 +482,18 @@
             <label>Auto-Stop (Min)</label>
             <input type="number" id="auto-stop" placeholder="e.g. 30">
         </div>
+        <div style="margin-bottom:10px;">
+            <label style="font-size:12px; color:#ccc; display:block; margin-bottom:5px;">Ignored Domains (comma
+                separated)</label>
+            <textarea id="ignored-domains"
+                style="width:100%; height:50px; background:#333; color:#fff; border:none; padding:5px; font-size:11px; box-sizing:border-box; border-radius:4px;"
+                placeholder="localhost, example.com"></textarea>
+        </div>
         <button id="json-export-btn" class="full-btn">Export JSON</button>
+        <button id="pdf-export-btn" class="full-btn">Export PDF</button>
     </div>
 
+    <script src="jspdf.min.js"></script>
     <script src="popup.js"></script>
 </body>
 

@@ -6,6 +6,9 @@ let chartData = new Array(historySize).fill(0);
 const canvas = document.getElementById('perfChart');
 const ctx = canvas.getContext('2d');
 
+// CSS Variables for Theming
+const root = document.documentElement;
+
 function resizeCanvas() {
     canvas.width = canvas.parentElement.clientWidth;
     canvas.height = canvas.parentElement.clientHeight;
@@ -75,6 +78,9 @@ const compactModeCheckbox = document.getElementById('compact-mode');
 const alertLimitInput = document.getElementById('alert-limit');
 const autoStopInput = document.getElementById('auto-stop');
 const jsonExportBtn = document.getElementById('json-export-btn');
+const pdfExportBtn = document.getElementById('pdf-export-btn');
+const darkModeCheckbox = document.getElementById('dark-mode');
+const ignoredDomainsInput = document.getElementById('ignored-domains');
 
 // Stats Elements
 const peakSpeedEl = document.getElementById('peak-speed');
@@ -84,16 +90,21 @@ const sessionTotalEl = document.getElementById('session-total');
 const activeTabsEl = document.getElementById('active-tabs-count');
 const topConsumerEl = document.getElementById('top-consumer');
 const topConsumerValEl = document.getElementById('top-consumer-val');
+const sessionTimerEl = document.getElementById('session-timer');
+const peakTimeDisplayEl = document.getElementById('peak-time-display');
 
 let isRecording = false;
 let currentView = 'tabs'; 
 let trafficData = {};
+let sessionData = {}; // NEW
 let maxSpeed = 0;
 let autoStopTimer = null;
 let settings = {
     compact: false,
+    darkMode: true,
     alertLimit: 0, // MB
-    autoStop: 0 // Minutes
+    autoStop: 0, // Minutes
+    ignoredDomains: ""
 };
 
 // Utils: Load Settings
@@ -106,15 +117,36 @@ chrome.storage.local.get(['userSettings'], (res) => {
 
 function saveSettings() {
     chrome.storage.local.set({ userSettings: settings });
+    // Sync to background for auto-features
+    chrome.runtime.sendMessage({ action: "updateSettings", settings: settings });
 }
 
 function applySettings() {
     compactModeCheckbox.checked = settings.compact;
+    darkModeCheckbox.checked = settings.darkMode !== false; // Default true
     alertLimitInput.value = settings.alertLimit || '';
     autoStopInput.value = settings.autoStop || '';
+    ignoredDomainsInput.value = settings.ignoredDomains || '';
     
+    // Compact Mode
     if (settings.compact) document.body.classList.add('compact');
     else document.body.classList.remove('compact');
+
+    // Dark Mode
+    if (settings.darkMode !== false) {
+        root.style.setProperty('--bg', '#1e1e1e');
+        root.style.setProperty('--card', '#2c2c2c');
+        root.style.setProperty('--text', '#e0e0e0');
+        document.body.style.background = '#1e1e1e';
+        document.body.style.color = '#e0e0e0';
+    } else {
+        // Light Mode
+        root.style.setProperty('--bg', '#f5f5f5');
+        root.style.setProperty('--card', '#ffffff');
+        root.style.setProperty('--text', '#333333');
+        document.body.style.background = '#f5f5f5';
+        document.body.style.color = '#333333';
+    }
 }
 
 // Event Listeners: Settings
@@ -123,8 +155,10 @@ closeSettings.addEventListener('click', () => {
     settingsPnl.classList.add('hidden');
     // Save on close
     settings.compact = compactModeCheckbox.checked;
+    settings.darkMode = darkModeCheckbox.checked;
     settings.alertLimit = parseInt(alertLimitInput.value) || 0;
     settings.autoStop = parseInt(autoStopInput.value) || 0;
+    settings.ignoredDomains = ignoredDomainsInput.value;
     saveSettings();
     applySettings();
 });
@@ -144,6 +178,43 @@ jsonExportBtn.addEventListener('click', () => {
     document.body.appendChild(downloadAnchorNode);
     downloadAnchorNode.click();
     downloadAnchorNode.remove();
+});
+
+// PDF Export
+pdfExportBtn.addEventListener('click', () => {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    
+    doc.setFontSize(16);
+    doc.text("NetPulse Session Report", 10, 10);
+    
+    doc.setFontSize(10);
+    const date = new Date().toLocaleString();
+    doc.text(`Generated: ${date}`, 10, 16);
+    
+    // Stats
+    let y = 25;
+    const totalS = sessionTotalEl.innerText;
+    const peakS = peakSpeedEl.innerText;
+    doc.text(`Total Usage: ${totalS}`, 10, y);
+    doc.text(`${peakS}`, 10, y + 6);
+    
+    y += 15;
+    doc.text("Top Domains:", 10, y);
+    y += 6;
+    
+    const items = aggregateByDomain(trafficData);
+    items.sort((a,b) => b.total - a.total).slice(0, 20).forEach((item, i) => {
+        const line = `${i+1}. ${item.domain} - ${formatBytes(item.total)}`;
+        doc.text(line, 10, y);
+        y += 6;
+        if (y > 280) {
+            doc.addPage();
+            y = 10;
+        }
+    });
+
+    doc.save("netpulse_report.pdf");
 });
 
 
@@ -179,6 +250,7 @@ resetBtn.addEventListener('click', async () => {
         await chrome.runtime.sendMessage({ action: "resetData" });
         chartData.fill(0); 
         maxSpeed = 0;
+        sessionData.peakSpeed = 0; // Local reset
         updateStats();
     }
 });
@@ -330,6 +402,8 @@ async function updateStats() {
     try {
         const response = await chrome.runtime.sendMessage({ action: "getTrafficData" });
         trafficData = response?.trafficData || {};
+        sessionData = response?.sessionData || {}; // Receive session data
+        
         
         if (response && response.isRecording !== undefined) {
             if (isRecording !== response.isRecording) {
@@ -352,7 +426,24 @@ async function updateStats() {
         // Update Stats
         totalNetEl.innerText = formatBytes(totalSpeed) + '/s';
         sessionTotalEl.innerText = formatBytes(sessionTotal);
-        peakSpeedEl.innerText = "Peak: " + formatBytes(maxSpeed) + "/s";
+        // Use background's accurate peak if available, else local max
+        const displayPeak = (sessionData.peakSpeed > maxSpeed) ? sessionData.peakSpeed : maxSpeed;
+        peakSpeedEl.innerText = "Peak: " + formatBytes(displayPeak) + "/s";
+
+        // Update Session Timer
+        if (sessionData.startTime) {
+            const diff = Math.floor((Date.now() - sessionData.startTime) / 1000);
+            const hrs = Math.floor(diff / 3600).toString().padStart(2, '0');
+            const mins = Math.floor((diff % 3600) / 60).toString().padStart(2, '0');
+            const secs = (diff % 60).toString().padStart(2, '0');
+            sessionTimerEl.innerText = `Session: ${hrs}:${mins}:${secs}`;
+        }
+        
+        // Update Peak Time info
+        if (sessionData.peakTime) {
+            const d = new Date(sessionData.peakTime);
+            peakTimeDisplayEl.innerText = `Peak at: ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+        }
 
         // Health Indicator (Simple Heuristic for now)
         if (totalSpeed > 5 * 1024 * 1024) {  // > 5MB/s
@@ -439,6 +530,7 @@ function renderList() {
                     title: d.title,
                     url: d.url,
                     favIconUrl: d.favIconUrl,
+                    isSecure: d.isSecure, // Pass secure flag
                     speed: d.recentBytes || 0,
                     total: d.totalBytes || 0,
                     breakdown: d.breakdown
@@ -448,6 +540,7 @@ function renderList() {
     }
 
     // Search Filter
+    
     if (query) {
         items = items.filter(item => 
             (item.title && item.title.toLowerCase().includes(query)) || 
@@ -483,11 +576,17 @@ function renderList() {
         if (!item) {
             item = document.createElement('div');
             item.className = 'tab-item';
+            // Added lock icon container
             item.innerHTML = `
                 <div class="tab-img-container"></div>
                 <div class="tab-info">
                     <div class="tab-title"></div>
-                    <div class="tab-url"></div>
+                    <div class="tab-url-row" style="display:flex; align-items:center;">
+                        <span class="secure-icon" title="Secure Connection" style="display:none; color:#00e676; margin-right:4px;">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                        </span>
+                        <div class="tab-url"></div>
+                    </div>
                     <div class="res-bar">
                         <div class="res-seg res-media" style="width:0%"></div>
                         <div class="res-seg res-img" style="width:0%"></div>
@@ -500,19 +599,12 @@ function renderList() {
                 </div>
                 <button class="del-btn" title="Clear this">x</button>
             `;
-            // Add delete listener (closure works as we rebuild if count changes, mostly)
-            // Ideally delegate, but for simplicity:
+            // Add delete listener (closure based)
             item.querySelector('.del-btn').addEventListener('click', async (e) => {
                 e.stopPropagation();
                 if (stat.id) {
-                     // If site view, we might need to delete all tabs for that site? 
-                     // For now, simplify: only support delete in Tab view or if ID maps cleanly.
-                     // Background logic supports deleting by ID.
-                     // In Site view, 'id' is domain string. We'd need to find all active tabs. 
-                     // Let's only enable delete for TabView for safety now.
                      if (currentView === 'tabs') {
                          await chrome.runtime.sendMessage({ action: "deleteTab", id: stat.id });
-                         // Update local ref immediately to feel responsive
                          delete trafficData[stat.id];
                          updateStats();
                      } else {
@@ -550,6 +642,14 @@ function renderList() {
              if (badge) badge.remove();
          }
 
+         // Secure Icon Logic
+         const secureIcon = item.querySelector('.secure-icon');
+         if (stat.isSecure) {
+             secureIcon.style.display = 'inline-block';
+         } else {
+             secureIcon.style.display = 'none';
+         }
+
          item.querySelector('.tab-url').textContent = stat.url;
          
          const speedEl = item.querySelector('.usage.speed');
@@ -566,6 +666,38 @@ function renderList() {
          item.querySelector('.res-img').style.width = (bd.image / totalBd * 100) + '%';
          item.querySelector('.res-code').style.width = (bd.code / totalBd * 100) + '%';
          
+         // Controls (Delete & Suspend)
+         // Assuming we want suspended button next to delete? Or replace? 
+         // Let's create a controls container if we want multiple
+         let suspendBtn = item.querySelector('.suspend-btn');
+         if (!suspendBtn) {
+             suspendBtn = document.createElement('button');
+             suspendBtn.className = 'icon-btn-sm suspend-btn';
+             suspendBtn.innerHTML = 'zZ';
+             suspendBtn.title = "Suspend Tab";
+             suspendBtn.style.cssText = "background:none; border:none; color:#fb8c00; cursor:pointer; font-size:10px; margin-right:5px; visibility:hidden;";
+             
+             // Insert before delete button logic requires finding parent container or modifying HTML structure above.
+             // Simplest: Add it to stats-group or before delete button.
+             // HTML structure above: <button class="del-btn">x</button> is last child.
+             item.insertBefore(suspendBtn, item.querySelector('.del-btn'));
+             
+             suspendBtn.addEventListener('click', async (e) => {
+                 e.stopPropagation();
+                 await chrome.runtime.sendMessage({ action: "suspendTab", id: stat.id });
+                 // feedback?
+                 suspendBtn.style.color = "#888"; 
+             });
+         }
+         
+         // Show suspend on hover
+         item.addEventListener('mouseenter', () => {
+             suspendBtn.style.visibility = 'visible';
+         });
+         item.addEventListener('mouseleave', () => {
+             suspendBtn.style.visibility = 'hidden';
+         });
+
          // Delete Button visibility
          const delBtn = item.querySelector('.del-btn');
          delBtn.style.display = currentView === 'tabs' ? 'block' : 'none';
