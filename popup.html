@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <style>
+        :root {
+            --bg: #1e1e1e;
+            --card: #2c2c2c;
+            --text: #e0e0e0;
+            --accent: #00e676;
+            --red: #ff5252;
+        }
+
+        body {
+            width: 350px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: sans-serif;
+            margin: 0;
+            padding: 15px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        h3 {
+            margin: 0;
+            font-size: 16px;
+            color: var(--accent);
+        }
+
+        button {
+            border: none;
+            cursor: pointer;
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: bold;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .controls {
+            display: flex;
+            gap: 5px;
+        }
+
+        .icon-btn {
+            background: #333;
+            color: #aaa;
+            padding: 5px;
+            width: 26px;
+            height: 26px;
+        }
+
+        .icon-btn:hover {
+            background: #444;
+            color: #fff;
+        }
+
+        #toggle-btn {
+            background: var(--accent);
+            color: #000;
+            min-width: 60px;
+        }
+
+        #toggle-btn.stopped {
+            background: var(--red);
+            color: #fff;
+        }
+
+        #reset-btn {
+            background: #444;
+            color: #fff;
+            padding: 5px 8px;
+        }
+
+        #reset-btn:hover {
+            background: #555;
+        }
+
+        .stats-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .stat-box {
+            background: #2c2c2c;
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+            /* flex: 1; removed for grid */
+        }
+
+        .val {
+            font-size: 18px;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .lbl {
+            font-size: 10px;
+            color: #888;
+            margin-top: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .lbl-sub {
+            font-size: 9px;
+            color: #666;
+            margin-top: 2px;
+        }
+
+        #status-indicator {
+            text-align: center;
+            font-size: 10px;
+            margin-bottom: 8px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* View Tabs */
+        /* Tools Row (Search + View) */
+        .tools-row {
+            margin-bottom: 10px;
+        }
+
+        .view-tabs {
+            display: flex;
+            background: #2c2c2c;
+            border-radius: 6px;
+            padding: 2px;
+            width: 100%;
+            margin-bottom: 8px;
+        }
+
+        .view-tab {
+            flex: 1;
+            text-align: center;
+            padding: 6px 0;
+            font-size: 11px;
+            color: #888;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: 0.2s;
+        }
+
+        .view-tab.active {
+            background: #444;
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .search-bar {
+            background: #2c2c2c;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 10px;
+            color: #fff;
+            font-size: 11px;
+            width: 100%;
+            box-sizing: border-box;
+            outline: none;
+            display: block;
+        }
+
+        .search-bar:focus {
+            background: #333;
+        }
+
+        /* List */
+        .tab-list {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 4px;
+            max-height: 250px;
+        }
+
+        .compact .tab-item {
+            padding: 4px;
+        }
+
+        /* Compact Mode */
+
+        .tab-item {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #2c2c2c;
+            transition: background 0.1s;
+        }
+
+        .tab-item:hover {
+            background: #252525;
+        }
+
+        /* Delete Button on Hover */
+        .tab-item .del-btn {
+            opacity: 0;
+            color: #666;
+            background: none;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            margin-left: 5px;
+        }
+
+        .tab-item:hover .del-btn {
+            opacity: 1;
+        }
+
+        .tab-item .del-btn:hover {
+            color: #ff5252;
+        }
+
+        .tab-img {
+            width: 16px;
+            height: 16px;
+            border-radius: 3px;
+            margin-right: 8px;
+            background: #444;
+        }
+
+        .tab-info {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .tab-title {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .tab-url {
+            font-size: 10px;
+            color: #666;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Resource Bar */
+        .res-bar {
+            height: 3px;
+            background: #333;
+            border-radius: 2px;
+            margin-top: 3px;
+            overflow: hidden;
+            display: flex;
+            width: 100%;
+        }
+
+        .res-seg {
+            height: 100%;
+        }
+
+        .res-media {
+            background: #ff1744;
+        }
+
+        .res-img {
+            background: #2979ff;
+        }
+
+        .res-code {
+            background: #ffea00;
+        }
+
+        .usage {
+            font-size: 11px;
+            font-weight: 600;
+            color: #fff;
+        }
+
+        .usage.total {
+            color: #888;
+            font-weight: 400;
+        }
+
+        .speed.high-usage {
+            color: #ff5252;
+        }
+
+        /* Settings Panel */
+        .settings-panel {
+            position: absolute;
+            top: 50px;
+            left: 10px;
+            right: 10px;
+            background: #222;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            z-index: 100;
+        }
+
+        .settings-panel.hidden {
+            display: none;
+        }
+
+        .settings-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .setting-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            font-size: 12px;
+            color: #ccc;
+        }
+
+        .setting-item input[type="text"],
+        .setting-item input[type="number"] {
+            background: #333;
+            border: none;
+            color: #fff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            width: 60px;
+            text-align: right;
+        }
+
+        .full-btn {
+            width: 100%;
+            background: #333;
+            border: none;
+            color: #fff;
+            padding: 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        .full-btn:hover {
+            background: #444;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 2px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h3>NetPulse</h3>
+        <div class="controls">
+            <!-- Reset Icon -->
+            <button id="reset-btn" title="Reset Data" class="icon-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                </svg>
+            </button>
+            <!-- Export Icon -->
+            <button id="export-btn" title="Export CSV" class="icon-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+            </button>
+            <!-- Settings Icon -->
+            <button id="settings-btn" title="Settings" class="icon-btn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path
+                        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
+                    </path>
+                </svg>
+            </button>
+            <button id="toggle-btn" class="active">Loading...</button>
+        </div>
+    </header>
+
+    <!-- Stats Row with Peak -->
+    <div class="stats-row">
+        <div class="stat-box">
+            <div class="val" id="total-net">0 KB/s</div>
+            <div class="lbl">Current Speed</div>
+            <div class="lbl-sub" id="peak-speed">Peak: 0 KB/s</div>
+        </div>
+        <div class="stat-box">
+            <div class="val" id="session-total">0 B</div>
+            <div class="lbl">Total Consumed</div>
+            <div class="lbl-sub" id="health-ind">Network: Stable</div>
+        </div>
+        <div class="stat-box">
+            <div class="val" id="active-tabs-count">0</div>
+            <div class="lbl">Active Tabs</div>
+            <div class="lbl-sub">Monitoring</div>
+        </div>
+        <div class="stat-box">
+            <div class="val" id="top-consumer"
+                style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">-</div>
+            <div class="lbl">Top Consumer</div>
+            <div class="lbl-sub" id="top-consumer-val">0 B</div>
+        </div>
+    </div>
+
+    <!-- Chart Section -->
+    <div id="status-indicator">Monitoring Active</div>
+    <div id="chart-container" style="height: 120px;">
+        <canvas id="perfChart"></canvas>
+    </div>
+
+    <!-- View & Search -->
+    <div class="tools-row">
+        <div class="view-tabs">
+            <div class="view-tab active" data-view="tabs">Active</div>
+            <div class="view-tab" data-view="sites">All Sites</div>
+        </div>
+        <input type="text" id="search-input" placeholder="Search..." class="search-bar">
+    </div>
+
+    <!-- Scrollable List -->
+    <div class="tab-list" id="tab-list">
+        <div style="text-align:center; padding: 20px; color:#555;">Loading data...</div>
+    </div>
+
+    <!-- Settings Modal (Hidden by default) -->
+    <div id="settings-pnl" class="settings-panel hidden">
+        <div class="settings-header">
+            <span>Settings</span>
+            <button id="close-settings" class="icon-btn-sm">x</button>
+        </div>
+        <div class="setting-item">
+            <label>Compact Mode</label>
+            <input type="checkbox" id="compact-mode">
+        </div>
+        <div class="setting-item">
+            <label>Data Alert (MB)</label>
+            <input type="number" id="alert-limit" placeholder="e.g. 1000">
+        </div>
+        <div class="setting-item">
+            <label>Auto-Stop (Min)</label>
+            <input type="number" id="auto-stop" placeholder="e.g. 30">
+        </div>
+        <button id="json-export-btn" class="full-btn">Export JSON</button>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+
+</html>
